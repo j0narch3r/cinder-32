@@ -109,3 +109,7 @@ This project was built in one afternoon with Claude Code. A person chose what to
 - Tally has one data type, the 32-bit integer.
 - Sound is one square-wave channel.
 - Nobody tuned the games by hand. Test programs that press keys and read memory judged the difficulty.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

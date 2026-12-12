@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CINDER-32, a computer from scratch</title>
+<meta name="description" content="CINDER-32 is a small computer that was built from scratch and runs in one web page. It has an invented 32-bit processor, an assembler, a programming language, an operating system and seven games.">
+<meta name="theme-color" content="#121110">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CINDER-32, a computer from scratch">
+<meta property="og:description" content="A small computer that runs in one web page. The 32-bit processor, the assembler, the programming language, the operating system and the seven games were all made for this project.">
+<meta property="og:url" content="https://j0narch3r.github.io/cinder-32/">
+<meta property="og:image" content="https://j0narch3r.github.io/cinder-32/docs/screenshot.png">
+<meta property="og:image:alt" content="The CINDER-32 page. The screen of the machine shows the game Tidewalker, and the on-screen buttons are below it.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4.5 -4 16 16' shape-rendering='crispEdges'%3E%3Crect x='-4.5' y='-4' width='16' height='16' rx='3' fill='%23121110'/%3E%3Cpath fill='%23d9682c' d='M3 0h1v1H3zM2 1h2v1H2zM2 2h3v1H2zM1 3h5v1H1zM0 4h7v2H0zM1 6h5v1H1zM2 7h3v1H2z'/%3E%3Cpath fill='%23f0a34a' d='M3 3h1v1H3zM2 4h3v2H2zM3 6h1v1H3z'/%3E%3Cpath fill='%23ffe6c2' d='M3 4h1v2H3z'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #121110; --surface: #1a1816; --raised: #23201d; --well: #0d0c0b;
+    --line: #36312c; --line-strong: #4f4840;
+    --text: #e8e3dc; --muted: #a8a097;
+    --accent: #f0a34a; --accent-ink: #ffd9a8; --accent-dim: #4a3518; --accent-deep: #2b2013; --accent-line: #8a5e2c;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --col: 788px;   /* the width of the device at 3 screen pixels per machine pixel: 720 + 2 * (14 + 1 + 18 + 1) */
+    --cw: 240px;    /* the width of the canvas; each step below keeps a whole number of screen pixels per machine pixel */
+  }
+  @media (min-resolution: 2dppx) { :root { --cw: 360px; } }
+  @media (min-resolution: 3dppx) { :root { --cw: 320px; } }
+  @media (min-resolution: 3dppx) and (min-width: 400px) { :root { --cw: 400px; } }
+  @media (max-width: 359px) { :root { --cw: 240px; } }
+  @media (min-width: 480px) { :root { --cw: 480px; } }
+  @media (min-width: 820px) { :root { --cw: 720px; } }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); accent-color: var(--accent); }
+  ::selection { background: #7a4f1c; color: #fff; }
+  [hidden] { display: none !important; }
+  a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+  a:hover { color: var(--accent-ink); }
+  code, kbd, pre, .mono { font-family: var(--mono); }
+  code, kbd { font-size: 0.875em; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.35em; }
+  kbd { border-bottom-width: 2px; }
+  code, kbd { white-space: nowrap; }
+  h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+  h2 { font-size: 1.25rem; font-weight: 650; line-height: 1.3; letter-spacing: -0.005em; }
+  h3 { font-size: 0.72rem; margin: 18px 0 6px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  .muted { color: var(--muted); }
+  .note { color: var(--muted); font-size: 0.875rem; line-height: 1.55; }
+  pre, .scroll { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+  button, select, input { font: inherit; color: inherit; }
+  button, select, input[type=text] { background: var(--raised); border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 12px; }
+  button { cursor: pointer; transition: border-color 120ms, background-color 120ms, color 120ms; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled, select:disabled, input:disabled { opacity: 0.45; cursor: default; }
+  button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+  input[type=text] { caret-color: var(--accent); }
+  label { color: var(--muted); font-size: 0.875rem; }
+
+  /* ---- page frame ---- */
+  .mast, main, footer, #err { max-width: calc(var(--col) + 32px); margin-inline: auto; padding-inline: 16px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); }
+  main > * { grid-column: 1; min-width: 0; margin-bottom: 28px; }
+  #err { margin-bottom: 16px; }
+  #err:not([hidden]) { display: block; max-width: var(--col); background: #3a1d1d; border: 1px solid #7a3a3a; border-radius: 8px; padding: 10px 14px; }
+
+  /* ---- masthead ---- */
+  .mast { padding-top: 36px; padding-bottom: 28px; }
+  .wordmark { display: flex; align-items: center; gap: 0.32em; font: 700 clamp(2rem, 1.3rem + 3vw, 2.875rem)/1 var(--mono); letter-spacing: 0.03em; }
+  .wordmark svg { height: 0.86em; width: auto; flex: none; }
+  .wordmark b { color: var(--accent); font-weight: inherit; }
+  .lede { margin-top: 14px; max-width: 60ch; font-size: 1.125rem; line-height: 1.5; text-wrap: pretty; }
+  .facts { list-style: none; max-width: var(--col); padding: 11px 0; margin-top: 22px; border-block: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; color: var(--muted); font-size: 0.875rem; }
+  .facts b { color: var(--text); font: 600 0.9375rem var(--mono); margin-right: 0.15em; }
+
+  /* ---- the machine ---- */
+  .device { width: fit-content; max-width: 100%; margin-inline: auto; padding: 18px; border: 1px solid var(--line-strong); border-radius: 22px; background: linear-gradient(180deg, #2a2622, #1f1c19); box-shadow: inset 0 1px 0 #5a5249, 0 2px 4px rgba(0, 0, 0, 0.4), 0 28px 50px -24px rgba(0, 0, 0, 0.85); }
+  #screen { padding: 14px 14px 0; background: #050505; border: 1px solid #000; border-radius: 12px; box-shadow: 0 0 0 1px #3d3731; cursor: pointer; overflow: hidden; transition: box-shadow 150ms; }
+  #screen:hover { box-shadow: 0 0 0 1px var(--accent-line); }
+  #screen:focus { outline: none; box-shadow: 0 0 0 2px var(--accent); cursor: default; }
+  #cv { display: block; margin: 0 auto; width: var(--cw); max-width: 100%; height: auto; aspect-ratio: 3 / 2; image-rendering: crisp-edges; image-rendering: pixelated; background: #000; }
+  #hint { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 14px -14px 0; padding: 8px 16px; font-size: 0.875rem; line-height: 1.35; background: var(--accent-dim); color: var(--accent-ink); transition: background-color 150ms, color 150ms; }
+  #hint::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #1b1510; box-shadow: 0 0 0 1px var(--accent-line); transition: background-color 150ms, box-shadow 150ms; }
+  #screen:focus #hint { background: var(--accent-deep); color: #cdbfae; }
+  #screen:focus #hint::before { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #missing { max-width: var(--col); margin: 0 auto; aspect-ratio: 3 / 2; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; border: 2px dashed var(--line-strong); border-radius: 12px; font-family: var(--mono); }
+  .plate { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 6px 0; }
+  .badge { display: flex; align-items: center; gap: 8px; font: 700 0.75rem/1 var(--mono); letter-spacing: 0.16em; color: var(--muted); }
+  .badge svg { height: 13px; width: auto; }
+  #bMute { padding: 3px 10px; font-size: 0.8125rem; background: transparent; color: var(--muted); }
+  #bMute[aria-pressed=true] { color: var(--accent); }
+
+  #pad { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 18px 10px 6px; user-select: none; -webkit-user-select: none; }
+  #pad button { touch-action: none; padding: 0; background: #171513; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5); transition: none; }
+  #pad button.down { background: var(--accent-dim); border-color: var(--accent); color: var(--accent-ink); box-shadow: none; }
+  .dpad { justify-self: start; display: grid; grid-template: repeat(3, 52px) / repeat(3, 52px); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+  .dpad button { display: grid; place-items: center; box-shadow: none !important; }
+  .dpad button:focus-visible { position: relative; z-index: 1; }
+  .dpad svg { width: 14px; height: 14px; fill: currentColor; }
+  .dpad .u { grid-area: 1 / 2; border-bottom: 0; border-radius: 10px 10px 0 0; }
+  .dpad .l { grid-area: 2 / 1; border-right: 0; border-radius: 10px 0 0 10px; }
+  .dpad .r { grid-area: 2 / 3; border-left: 0; border-radius: 0 10px 10px 0; }
+  .dpad .d { grid-area: 3 / 2; border-top: 0; border-radius: 0 0 10px 10px; }
+  .dpad .l svg { transform: rotate(-90deg); } .dpad .r svg { transform: rotate(90deg); } .dpad .d svg { transform: rotate(180deg); }
+  .dpad i { grid-area: 2 / 2; background: #171513; }
+  .mid { display: flex; gap: 10px; justify-content: center; }
+  .mid button { height: 44px; min-width: 76px; border-radius: 22px; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; }
+  .ab { justify-self: end; display: flex; align-items: flex-end; gap: 14px; }
+  #pad .ab button { width: 64px; height: 64px; border-radius: 50%; background: #38270f; border-color: var(--accent-line); color: var(--accent-ink); font-size: 1.2rem; font-weight: 700; line-height: 1.1; }
+  .ab button + button { margin-bottom: 24px; }
+  .ab small { display: block; font-size: 0.6875rem; font-weight: 500; color: #d8b88d; line-height: 1.2; }
+  #pad .ab button.down { background: var(--accent); border-color: var(--accent); color: #1b1206; }
+  #pad .ab button.down small { color: #1b1206; }
+
+  /* ---- programs and keys ---- */
+  .below { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 12px 36px; align-items: start; }
+  .below h2 { margin-bottom: 6px; }
+  .programs .note { margin-bottom: 12px; }
+  #proglist { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #proglist button { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; align-content: start; gap: 1px 10px; text-align: left; padding: 9px 12px 10px; background: var(--surface); border-color: var(--line); border-radius: 8px; }
+  #proglist .n { font: 600 0.9375rem/1.4 var(--mono); }
+  #proglist .s { font: 0.75rem/1.4 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  #proglist .a { grid-column: 1 / -1; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+  #proglist button:hover:not(:disabled) { background: var(--raised); }
+  #proglist button:hover:not(:disabled) .n { color: var(--accent); }
+  #proglist button:disabled { opacity: 0.5; }
+  #proglist button[aria-current] { opacity: 1; background: var(--accent-deep); border-color: var(--accent-line); }
+  #proglist button[aria-current] .n { color: var(--accent); }
+  #proglist button[aria-current] .s { color: var(--accent-ink); }
+  .legend { display: grid; gap: 7px; font-size: 0.875rem; }
+  .legend div { display: grid; grid-template-columns: 6.6em minmax(0, 1fr); align-items: baseline; gap: 10px; }
+  .legend dt { white-space: nowrap; }
+  .legend dd { color: var(--muted); }
+  .keys .note { margin-top: 12px; }
+
+  /* ---- the row of show and hide buttons ---- */
+  .more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tog { display: grid; grid-template-columns: minmax(0, 1fr) 14px; gap: 2px 12px; align-items: start; align-content: start; text-align: left; padding: 10px 14px 11px; background: var(--surface); border-color: var(--line); border-radius: 8px; }
+  .tog b { font-size: 1.0625rem; font-weight: 650; }
+  .tog span { grid-column: 1; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+  .tog i { grid-area: 1 / 2; position: relative; width: 14px; height: 14px; margin-top: 6px; }
+  .tog i::before, .tog i::after { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 2px; border-radius: 1px; background: currentColor; transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .tog i::after { transform: rotate(90deg); }
+  .tog[aria-expanded=true] { background: var(--accent-deep); border-color: var(--accent-line); }
+  .tog[aria-expanded=true] b, .tog[aria-expanded=true] i { color: var(--accent); }
+  .tog[aria-expanded=true] i::after { transform: rotate(0deg); }
+
+  /* ---- panels ---- */
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 20px; }
+  .panel > h2 { margin-bottom: 12px; }
+  #srcp, #how { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 24px 0 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row + .row { margin-top: 10px; }
+
+  #dbg { font-size: 0.875rem; padding: 16px; }
+  .lab { display: flex; align-items: center; gap: 7px; margin: 18px 0 6px; }
+  .lab h2, .lab h3 { margin: 0; }
+  .lab:first-child { margin: 0 0 12px; }
+  #dbg .info { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+  #dbg .info:hover, #dbg .info:focus-visible { color: var(--accent); }
+  .info svg { width: 12px; height: 12px; fill: currentColor; }
+  #dbg [data-tip]:not(button) { cursor: help; }
+  #regs div:hover .k, #flags span:hover { color: var(--accent-ink); }
+  .tip { position: fixed; z-index: 5; left: 8px; top: 8px; width: max-content; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 10px 12px 11px; background: #2a2622; border: 1px solid var(--accent-line); border-radius: 8px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 28px -10px rgba(0, 0, 0, 0.85); font-size: 0.8125rem; line-height: 1.5; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .tip dl { display: grid; gap: 7px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line-strong); }
+  .tip dt, .tip > b { font: 600 0.8125rem/1.5 var(--mono); color: var(--accent-ink); }
+  .tip > b { display: block; margin-bottom: 1px; }
+  .tip dd { color: #cdc5bb; }
+  #dbg button, #dbg select { padding: 5px 10px; }
+  #dbg .note { margin-top: 10px; font-size: 0.8125rem; }
+  .kv { font-family: var(--mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  #regs, #dis, #memv { background: var(--well); border: 1px solid var(--line); border-radius: 6px; }
+  #regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(13ch, 1fr)); gap: 2px 16px; padding: 8px 10px; }
+  #regs div { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+  #regs .k, #flags .k { color: var(--muted); }
+  #flags { display: flex; flex-wrap: wrap; gap: 6px; }
+  #flags span { border: 1px solid var(--line); border-radius: 4px; padding: 0 7px; color: var(--muted); }
+  #flags span.on { border-color: var(--accent); color: var(--accent); background: var(--accent-deep); }
+  #state b { color: var(--accent); font-weight: 600; }
+  #dis, #memv { margin: 0; padding: 6px 0; font-family: var(--mono); font-size: 0.8rem; line-height: 1.5; overflow-x: auto; white-space: pre; }
+  #memv { padding: 8px 10px; margin-top: 8px; font-size: 0.75rem; }
+  #dis div { padding: 0 10px; min-height: 1.5em; }
+  #dis div.cur { background: var(--accent-dim); color: #fff; }
+  #memaddr { width: 11ch; font-family: var(--mono); font-size: 0.8125rem; }
+
+  #srcsel { max-width: 100%; }
+  #srcname { font-size: 0.8125rem; }
+  #src { margin: 12px 0 0; max-height: 520px; overflow: auto; background: var(--well); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: 0.8rem; line-height: 1.5; tab-size: 4; white-space: pre; }
+
+  .tour p { max-width: 68ch; margin-top: 12px; }
+  .tour p b { color: #fff; }
+  .stack { list-style: none; padding: 0; max-width: 68ch; display: grid; gap: 4px; }
+  .stack li { display: grid; grid-template-columns: 11.5em minmax(0, 1fr); gap: 2px 16px; align-items: baseline; padding: 9px 14px 10px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font-size: 0.875rem; line-height: 1.45; }
+  .stack li.mc { background: var(--accent-deep); border-color: var(--accent-line); }
+  .stack b { font-size: 0.9375rem; font-weight: 650; }
+  .stack span { color: var(--muted); }
+  .stack li.mc span { color: #cdbfae; }
+  .stack small { grid-column: 2; font: 0.8rem/1.5 var(--mono); }
+  .tour .cap { margin: 10px 0 22px; color: var(--muted); font-size: 0.875rem; }
+
+  footer { padding-bottom: 40px; color: var(--muted); font-size: 0.875rem; }
+  footer div { max-width: var(--col); padding-top: 22px; border-top: 1px solid var(--line); }
+  footer p { max-width: 68ch; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; }
+
+  /* ---- wide: the debugger sits beside the machine ---- */
+  @media (min-width: 1260px) {
+    .dbg-open .mast, .dbg-open main, .dbg-open footer, .dbg-open #err { max-width: 1440px; }
+    .dbg-open main { grid-template-columns: var(--col) minmax(0, 1fr); column-gap: 24px; }
+    .dbg-open #dbg { grid-column: 2; grid-row: 1 / span 6; align-self: start; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; margin-bottom: 0; }
+  }
+
+  /* ---- narrow ---- */
+  @media (max-width: 819px) {
+    .below { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 20px; }
+  }
+  @media (max-width: 579px) {
+    .mast, main, footer, #err { padding-inline: 14px; }
+    .mast { padding-top: 22px; padding-bottom: 20px; }
+    .lede { font-size: 1rem; }
+    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    main > * { margin-bottom: 24px; }
+    .machine { margin-inline: -14px; }
+    .device { width: auto; padding: 0 0 14px; border-inline: 0; border-radius: 0; }
+    #screen { padding: 10px 0 0; border-radius: 0; border-inline: 0; box-shadow: none; }
+    #screen:hover { box-shadow: none; }
+    #screen:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+    #hint { margin: 10px 0 0; min-height: 56px; }
+    .plate { padding: 10px 14px 0; }
+    #pad { grid-template-columns: 1fr 1fr; gap: 14px 12px; padding: 14px 16px 2px; }
+    .mid { grid-column: 1 / -1; grid-row: 2; }
+    #proglist, .more, .legend { grid-template-columns: minmax(0, 1fr); }
+    #dbg { padding: 14px 14px 16px; }
+    #dbg .info { width: 28px; height: 28px; }
+    .stack li { grid-template-columns: minmax(0, 1fr); }
+    .stack small { grid-column: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="mast">
+  <h1 class="wordmark"><svg viewBox="0 0 7 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#d9682c" d="M3 0h1v1H3zM2 1h2v1H2zM2 2h3v1H2zM1 3h5v1H1zM0 4h7v2H0zM1 6h5v1H1zM2 7h3v1H2z"/><path fill="#f0a34a" d="M3 3h1v1H3zM2 4h3v2H2zM3 6h1v1H3z"/><path fill="#ffe6c2" d="M3 4h1v2H3z"/></svg><span>CINDER<b>-32</b></span></h1>
+  <p class="lede">This page runs a small computer that was built from scratch, with its own processor, assembler, programming language, operating system and seven games.</p>
+  <ul class="facts">
+    <li><b>32-bit</b> CPU</li>
+    <li><b>1 MiB</b> of memory</li>
+    <li><b>240 by 160</b> pixels</li>
+    <li><b>16</b> colors</li>
+    <li><b id="nprog">9</b> programs</li>
+    <li><b>276</b> tests</li>
+  </ul>
+</header>
+
+<div id="err" role="alert" hidden></div>
+
+<main>
+  <section class="machine" aria-label="Machine">
+    <div id="missing" hidden>Run node build.js to build the binaries.</div>
+    <div id="machine" class="device">
+      <div id="screen" tabindex="0" role="application" aria-label="Machine screen. Click it or focus it to send keys to the machine." aria-describedby="hint">
+        <canvas id="cv" width="240" height="160"></canvas>
+        <p id="hint">Click the screen to type.</p>
+      </div>
+      <div class="plate">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 7 8" shape-rendering="crispEdges"><path fill="#d9682c" d="M3 0h1v1H3zM2 1h2v1H2zM2 2h3v1H2zM1 3h5v1H1zM0 4h7v2H0zM1 6h5v1H1zM2 7h3v1H2z"/><path fill="#f0a34a" d="M3 3h1v1H3zM2 4h3v2H2zM3 6h1v1H3z"/><path fill="#ffe6c2" d="M3 4h1v2H3z"/></svg>CINDER-32</span>
+        <button type="button" id="bMute" class="nm" aria-pressed="false">Mute sound</button>
+      </div>
+      <div id="pad" role="group" aria-label="On-screen buttons">
+        <div class="dpad">
+          <button type="button" class="u" data-bit="0" data-ch="17" aria-label="Up"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.5 8.5h-9z"/></svg></button>
+          <button type="button" class="l" data-bit="2" data-ch="19" aria-label="Left"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.5 8.5h-9z"/></svg></button>
+          <i></i>
+          <button type="button" class="r" data-bit="3" data-ch="20" aria-label="Right"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.5 8.5h-9z"/></svg></button>
+          <button type="button" class="d" data-bit="1" data-ch="18" aria-label="Down"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.5 8.5h-9z"/></svg></button>
+        </div>
+        <div class="mid">
+          <button type="button" data-bit="7" data-ch="27">Esc</button>
+          <button type="button" data-bit="6" data-ch="10">Enter</button>
+        </div>
+        <div class="ab">
+          <button type="button" data-bit="5" data-ch="120" aria-label="Button B, the same as the X key">B<small>X key</small></button>
+          <button type="button" data-bit="4" data-ch="122" aria-label="Button A, the same as the Z key">A<small>Z key</small></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="programs" aria-labelledby="h-prog">
+      <h2 id="h-prog">Programs in the store</h2>
+      <p class="note">Select a program to start it. The page clears the command line, types <code>run NAME</code> and presses Enter for you. To start another program, press Esc first.</p>
+      <ul id="proglist"><li class="muted">No program list is loaded.</li></ul>
+    </section>
+    <section class="keys" aria-labelledby="h-keys">
+      <h2 id="h-keys">Keys</h2>
+      <dl class="legend">
+        <div><dt><kbd>Arrows</kbd></dt><dd>Move</dd></div>
+        <div><dt><kbd>Z</kbd> <kbd>Space</kbd></dt><dd>Button A</dd></div>
+        <div><dt><kbd>X</kbd></dt><dd>Button B</dd></div>
+        <div><dt><kbd>Enter</kbd></dt><dd>Confirm</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Return to the shell</dd></div>
+        <div><dt><kbd>Tab</kbd></dt><dd>Leave the screen</dd></div>
+      </dl>
+      <p class="note">The machine receives keys only while the screen has focus. The shell commands are <code>help</code>, <code>list</code> and <code>run NAME</code>. In the shell, Up and Down put each program name on the command line in turn, and Enter runs it.</p>
+    </section>
+  </div>
+
+  <div class="more" role="group" aria-label="Show or hide a panel">
+    <button type="button" class="tog" data-panel="dbg" aria-expanded="false" aria-controls="dbg"><b>Debugger</b><i aria-hidden="true"></i><span>Step the CPU and read its registers and memory.</span></button>
+    <button type="button" class="tog" data-panel="srcp" aria-expanded="false" aria-controls="srcp"><b>Source</b><i aria-hidden="true"></i><span>The source text of the running program.</span></button>
+    <button type="button" class="tog" data-panel="how" aria-expanded="false" aria-controls="how"><b>How this machine works</b><i aria-hidden="true"></i><span>The layers, from the browser up to the games.</span></button>
+  </div>
+
+  <section id="dbg" class="panel scroll" aria-labelledby="h-dbg" hidden>
+    <div class="lab"><h2 id="h-dbg">Debugger</h2><button type="button" class="info" data-tip="tip-dbg" aria-describedby="tip-dbg" aria-label="About the debugger and its buttons"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="2.7" r="1.2"/><rect x="5" y="5" width="2" height="5.5" rx="1"/></svg></button></div>
+    <div class="row">
+      <button type="button" id="bRun" class="nm" data-tip="t-bRun" aria-describedby="t-bRun">Run</button>
+      <button type="button" id="bPause" class="nm" data-tip="t-bPause" aria-describedby="t-bPause">Pause</button>
+      <button type="button" id="bStep" class="nm" data-tip="t-bStep" aria-describedby="t-bStep">Step</button>
+      <button type="button" id="bFrame" class="nm" data-tip="t-bFrame" aria-describedby="t-bFrame">Step frame</button>
+      <button type="button" id="bReset" class="nm" data-tip="t-bReset" aria-describedby="t-bReset">Reset</button>
+    </div>
+    <div class="row">
+      <label for="speed">Speed</label>
+      <select id="speed" class="nm">
+        <option value="20000">20,000 instructions per frame</option>
+        <option value="100000">100,000 instructions per frame</option>
+        <option value="500000" selected>500,000 instructions per frame</option>
+        <option value="2000000">2,000,000 instructions per frame</option>
+      </select>
+      <button type="button" class="info" data-tip="tip-speed" aria-describedby="tip-speed" aria-label="About the speed"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="2.7" r="1.2"/><rect x="5" y="5" width="2" height="5.5" rx="1"/></svg></button>
+    </div>
+    <p class="note">A frame is one timer tick. The timer ticks 60 times per second. A program that finishes its work early executes <code>WAIT</code> and the frame ends.</p>
+
+    <div class="lab"><h3>State</h3><button type="button" class="info" data-tip="tip-state" aria-describedby="tip-state" aria-label="About the state"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="2.7" r="1.2"/><rect x="5" y="5" width="2" height="5.5" rx="1"/></svg></button></div>
+    <div class="kv" id="state" data-tip="state" aria-live="off">The machine is not loaded.</div>
+    <div class="kv" id="fault" hidden></div>
+    <div class="kv" data-tip="t-cycles"><span class="muted">instructions run</span> <span id="cycles">0</span></div>
+
+    <div class="lab"><h3>Registers</h3><button type="button" class="info" data-tip="tip-regs" aria-describedby="tip-regs" aria-label="About the registers"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="2.7" r="1.2"/><rect x="5" y="5" width="2" height="5.5" rx="1"/></svg></button></div>
+    <div class="kv" id="regs"></div>
+    <div class="lab"><h3>Flags</h3><button type="button" class="info" data-tip="tip-flags" aria-describedby="tip-flags" aria-label="About the flags"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="2.7" r="1.2"/><rect x="5" y="5" width="2" height="5.5" rx="1"/></svg></button></div>
+    <div class="kv" id="flags"></div>
+
+    <div class="lab"><h3>Disassembly from pc</h3><button type="button" class="info" data-tip="tip-dis" aria-describedby="tip-dis" aria-label="About the disassembly"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="2.7" r="1.2"/><rect x="5" y="5" width="2" height="5.5" rx="1"/></svg></button></div>
+    <div id="dis" class="scroll"></div>
+
+    <div class="lab"><h3>Memory</h3><button type="button" class="info" data-tip="tip-mem" aria-describedby="tip-mem" aria-label="About the memory view"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="2.7" r="1.2"/><rect x="5" y="5" width="2" height="5.5" rx="1"/></svg></button></div>
+    <div class="row">
+      <label for="memaddr">Address (hex)</label>
+      <input type="text" id="memaddr" class="nm" value="40000" spellcheck="false" autocomplete="off">
+      <span class="note">64 bytes are shown.</span>
+    </div>
+    <pre id="memv"></pre>
+  </section>
+
+  <section id="srcp" class="panel" aria-labelledby="h-src" hidden>
+    <h2 id="h-src">Source</h2>
+    <div class="row">
+      <span id="nowrun">No program is loaded.</span>
+    </div>
+    <div class="row">
+      <label for="srcsel">Show</label>
+      <select id="srcsel" class="nm"><option value="auto">The source of the running program</option></select>
+      <span class="muted mono" id="srcname"></span>
+    </div>
+    <pre id="src" tabindex="0" aria-label="Source text"></pre>
+  </section>
+
+  <section id="how" class="panel tour" aria-labelledby="h-how" hidden>
+    <h2 id="h-how">How this machine works</h2>
+    <ol class="stack" aria-label="The layers of the machine, with the top layer first">
+      <li class="mc"><b>Games and programs</b><span>Seven games, <code>hello</code> and <code>primes</code> are Tally programs in the program store.</span><small><a href="docs/games.md">docs/games.md</a></small></li>
+      <li class="mc"><b>Operating system</b><span>Hearth has the boot code, a text console, a shell, the program store and the system calls.</span><small><a href="docs/os.md">docs/os.md</a> <a href="os/kernel.tl">os/kernel.tl</a> <a href="os/boot.asm">os/boot.asm</a></small></li>
+      <li><b>Language</b><span>The Tally compiler translates Tally source into CINDER-32 assembly text.</span><small><a href="docs/language.md">docs/language.md</a> <a href="src/compiler.js">src/compiler.js</a></small></li>
+      <li><b>Assembler</b><span>The assembler turns assembly text into machine code bytes.</span><small><a href="src/asm.js">src/asm.js</a></small></li>
+      <li><b>CPU and devices</b><span>CINDER-32 is a 32-bit processor. The devices are a screen, a keyboard, a timer, a sound channel and a serial port.</span><small><a href="docs/isa.md">docs/isa.md</a></small></li>
+      <li><b>Emulator</b><span>The emulator is a JavaScript program that does the work of the processor and the devices.</span><small><a href="src/cpu.js">src/cpu.js</a></small></li>
+      <li><b>Browser</b><span>The browser runs the emulator and this page. The page copies the video memory to a canvas and sends the key presses.</span><small>index.html</small></li>
+    </ol>
+    <p class="cap">Each layer is built on the layer below it. The two layers at the top run as machine code on the emulated processor. The compiler, the assembler and the emulator are JavaScript programs.</p>
+    <p><b>The CPU.</b> CINDER-32 is a 32-bit processor that was invented for this project. It has 13 general registers, a frame pointer, a stack pointer and a register that always reads 0. Every instruction is 2 bytes or 6 bytes long. The processor can address 1 MiB of memory. The full reference is in <a href="docs/isa.md">docs/isa.md</a>.</p>
+    <p><b>The devices.</b> The machine has a screen of 240 by 160 pixels with 16 colors, a keyboard with 8 buttons and a character queue, a timer that ticks 60 times per second, one square-wave sound channel and a serial port. The screen is a block of memory at address 0xE0000 with one byte per pixel. A program uses the other devices by reading and writing the registers at address 0xF0000. The device table is in <a href="docs/isa.md">docs/isa.md</a>.</p>
+    <p><b>The emulator.</b> <a href="src/cpu.js">src/cpu.js</a> is a JavaScript program that does the work of the processor and the devices. The JavaScript on this page does only four things. It tells the emulator to run, it sends key presses to the keyboard device, it copies the video memory to the canvas and it plays the tones that the sound device requests. Machine code draws every character and every pixel on the screen.</p>
+    <p><b>The assembler.</b> <a href="src/asm.js">src/asm.js</a> turns assembly text into machine code bytes. It supports labels, numbers, and directives such as <code>.word</code> and <code>.include</code>. The entry points of the operating system for reset, interrupts, faults and system calls are written in assembly in <a href="os/boot.asm">os/boot.asm</a>.</p>
+    <p><b>The language and the compiler.</b> Tally is a small programming language that was made for this machine. The compiler in <a href="src/compiler.js">src/compiler.js</a> translates Tally source into CINDER-32 assembly text. The assembler then turns that text into machine code. The kernel, the shell and the games are written in Tally. The language reference is in <a href="docs/language.md">docs/language.md</a>.</p>
+    <p><b>The operating system.</b> Hearth is the operating system. At reset the processor reads the start address from the word at address 0 and begins to run the kernel. The kernel runs a shell that reads commands from the keyboard. The programs are kept in a read-only store at address 0x10000. A program is loaded into RAM at address 0x40000 and asks the kernel for services with the <code>SYS</code> instruction. The design is in <a href="docs/os.md">docs/os.md</a> and the kernel source is in <a href="os/kernel.tl">os/kernel.tl</a>.</p>
+    <p><b>The games.</b> The games are Tally programs in the program store. A game runs as machine code on the processor, in the same way as every other program. It makes system calls to read the buttons, to draw on the screen and to wait for the next timer tick. The games are described in <a href="docs/games.md">docs/games.md</a>.</p>
+    <p><b>Build and test.</b> <a href="README.md">README.md</a> explains the project. <a href="build.js">build.js</a> builds the binaries with the command <code>node build.js</code>. <a href="test.js">test.js</a> runs the tests with the command <code>node test.js</code>.</p>
+  </section>
+</main>
+
+<footer><div>
+  <p>CINDER-32 is a small computer that was built from scratch. The processor, the assembler, the programming language, the operating system and the games were all made for this project. The page needs no network access. It loads <span class="mono">src/cpu.js</span> and <span class="mono">dist/image.js</span> from the same folder.</p>
+  <nav aria-label="Documents">
+    <a href="README.md">Project overview</a>
+    <a href="docs/isa.md">Instruction set</a>
+    <a href="docs/language.md">Tally language</a>
+    <a href="docs/os.md">Hearth operating system</a>
+    <a href="docs/games.md">Games</a>
+  </nav>
+</div></footer>
+
+<!-- Debugger tips. An info control shows a whole tip. A register, a flag, the state line or a button shows one entry. -->
+<div class="tip" id="tip-item" role="tooltip" hidden><b></b><span></span></div>
+<div class="tip" id="tip-dbg" role="tooltip" hidden>
+  <p>The debugger shows the registers, the flags, the next instructions and a part of the memory of the emulated CPU. The buttons control when the CPU runs.</p>
+  <dl>
+    <div><dt>Run</dt><dd id="t-bRun">Continues after a pause. The page then sends 60 timer ticks per second again.</dd></div>
+    <div><dt>Pause</dt><dd id="t-bPause">Stops the CPU. The registers and the memory keep their values, so there is time to read them.</dd></div>
+    <div><dt>Step</dt><dd id="t-bStep">Pauses and runs one instruction, or takes one interrupt that is due. While the CPU waits after a WAIT instruction, Step does nothing and Step frame moves it on.</dd></div>
+    <div><dt>Step frame</dt><dd id="t-bFrame">Pauses, sends one timer tick and runs the CPU until the program waits again or reaches the instruction limit set by Speed.</dd></div>
+    <div><dt>Reset</dt><dd id="t-bReset">Starts the machine again. Memory is loaded again, the registers are set to 0, sp is set to 0xE0000 and the CPU starts at the address stored at address 0.</dd></div>
+  </dl>
+</div>
+<div class="tip" id="tip-speed" role="tooltip" hidden>
+  <p>Speed is the largest number of instructions that the CPU runs in one frame. A program that needs more instructions per frame runs slower than 60 frames per second.</p>
+</div>
+<div class="tip" id="tip-state" role="tooltip" hidden>
+  <p>The first word shows what the CPU is doing now.</p>
+  <dl>
+    <div><dt>running</dt><dd id="t-st-running">The page sends the CPU 60 timer ticks per second and runs instructions after each tick.</dd></div>
+    <div><dt>paused</dt><dd id="t-st-paused">The page has stopped sending timer ticks and running instructions. Run, Step or Step frame moves the CPU on.</dd></div>
+    <div><dt>halted</dt><dd id="t-st-halted">The CPU executed the HALT instruction and stopped. Reset starts the machine again.</dd></div>
+    <div><dt>fault</dt><dd id="t-st-fault">The CPU has halted and a fault is recorded. A fault happens when the CPU cannot run an instruction, for example a division by zero.</dd></div>
+    <div><dt>waiting</dt><dd>The CPU executed the WAIT instruction. It stops until the next timer interrupt arrives.</dd></div>
+    <div><dt>instructions run</dt><dd id="t-cycles">The number of instructions that the CPU has run since the last reset.</dd></div>
+  </dl>
+</div>
+<div class="tip" id="tip-regs" role="tooltip" hidden>
+  <p>A register is a small storage place inside the CPU. Each register holds 32 bits, shown here as 8 hexadecimal digits. A sixteenth register, z, always reads as 0 and is not shown.</p>
+  <dl>
+    <div><dt>r0</dt><dd id="t-r0">A register for general use. Compiled code leaves the result of an expression in r0, and a system call returns its result in r0.</dd></div>
+    <div><dt>r1, r2</dt><dd id="t-r1">Registers for general use. Compiled code uses them as scratch registers. They also carry the first two arguments of a system call.</dd></div>
+    <div><dt>r3 to r5</dt><dd id="t-r3">Registers for general use. They carry the third, fourth and fifth arguments of a system call.</dd></div>
+    <div><dt>r6 to r12</dt><dd id="t-r6">Registers for general use. A function call in compiled code may change them.</dd></div>
+    <div><dt>fp</dt><dd id="t-fp">The frame pointer in compiled code. A function sets fp to the value of sp when it starts. Its parameters are at fp+8 and above, and its local variables are below fp.</dd></div>
+    <div><dt>sp</dt><dd id="t-sp">The stack pointer. It holds the address of the last value pushed on the stack. The stack grows toward lower addresses, so PUSH subtracts 4 from sp and POP adds 4.</dd></div>
+    <div><dt>pc</dt><dd id="t-pc">The program counter. It holds the address of the next instruction. Jumps, calls and returns change it.</dd></div>
+  </dl>
+</div>
+<div class="tip" id="tip-flags" role="tooltip" hidden>
+  <p>A flag is one bit in the flags register. Arithmetic, logic, shift and compare instructions set Z, N, C and V, and the conditional jumps read them. A highlighted flag is 1.</p>
+  <dl>
+    <div><dt>Z</dt><dd id="t-fZ">Zero. It is 1 when the result of the last such instruction was zero. JEQ and JNE test it.</dd></div>
+    <div><dt>N</dt><dd id="t-fN">Negative. It is 1 when bit 31 of the result was 1. The signed conditions, such as JLT and JGE, compare N with V.</dd></div>
+    <div><dt>C</dt><dd id="t-fC">Carry. It holds the carry out of an addition, the borrow in a subtraction, or the last bit shifted out. JLO and JHS test it for unsigned comparisons.</dd></div>
+    <div><dt>V</dt><dd id="t-fV">Overflow. It is 1 when an addition or subtraction overflowed as a signed number. The signed conditions compare V with N.</dd></div>
+    <div><dt>IE</dt><dd id="t-fIE">Interrupt enable. When it is 1, the CPU takes a timer interrupt before the next instruction. The IEN instruction turns it on or off. The CPU clears it when it takes an interrupt or a fault.</dd></div>
+  </dl>
+</div>
+<div class="tip" id="tip-dis" role="tooltip" hidden>
+  <p>This list shows the machine code in memory, starting at the address in pc. The highlighted row is the instruction that the CPU runs next.</p>
+  <dl>
+    <div><dt>First column</dt><dd>The address of the instruction, in hexadecimal.</dd></div>
+    <div><dt>Second column</dt><dd>The bytes of the instruction. Every instruction is 2 bytes or 6 bytes long.</dd></div>
+    <div><dt>Third column</dt><dd>The name of the instruction and its operands, in the form that the assembler reads.</dd></div>
+  </dl>
+</div>
+<div class="tip" id="tip-mem" role="tooltip" hidden>
+  <p>This view shows 64 bytes of memory, 16 bytes per row. Type another address in hexadecimal to see a different part.</p>
+  <dl>
+    <div><dt>First column</dt><dd>The address of the first byte in the row.</dd></div>
+    <div><dt>Middle columns</dt><dd>The value of each byte, as two hexadecimal digits.</dd></div>
+    <div><dt>Last column</dt><dd>The same bytes as characters. A dot stands for a byte that is not a printable character.</dd></div>
+    <div><dt>40000</dt><dd>The address where the operating system loads a program before it runs it. The bytes there are 0 until the first program is loaded.</dd></div>
+  </dl>
+</div>
+
+<script src="src/cpu.js"></script>
+<script src="dist/image.js"></script>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+
+  var errEl = $('err');
+  window.addEventListener('error', function (e) {
+    errEl.hidden = false;
+    errEl.textContent = 'The page script stopped with an error. ' + (e.message || '');
+  });
+
+  // ---- panels: show or hide each one, and remember the choice ------------
+  var ready = false, panelSet = {};
+  function saved(k, v) { // one argument reads a value, two arguments write it; storage can be unavailable
+    try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {}
+    return null;
+  }
+  each('[data-panel]', function (b) {
+    var id = b.getAttribute('data-panel'), p = $(id);
+    function set(open) {
+      p.hidden = !open;
+      b.setAttribute('aria-expanded', String(open));
+      document.body.classList.toggle(id + '-open', open);
+      if (open && ready) refresh(); // a panel that opens shows the current values at once
+      if (!open && id === 'dbg') tipHide();
+    }
+    panelSet[id] = set;
+    set(saved('cinder.' + id) === '1');
+    b.addEventListener('click', function () { var open = p.hidden; set(open); saved('cinder.' + id, open ? '1' : '0'); });
+  });
+
+  // ---- debugger tips: one explanation is open at a time -------------------
+  // An anchor has data-tip. The value is the id of a whole tip, or the id of one legend entry,
+  // which is then shown in the small tip with its name. The state line picks its entry by its first word.
+  var dbgEl = $('dbg'), tipItem = $('tip-item'), tipEl = null, tipFor = null, tipWhy = '', tipTimer = 0;
+  function tipSource(a) {
+    var id = a.getAttribute('data-tip');
+    if (id === 'state') id = 't-st-' + (a.firstChild ? a.firstChild.textContent : '');
+    return $(id);
+  }
+  function tipWrite(src) { // the text is written only when it changes, so a redraw does not disturb an open tip
+    var name = tipFor.getAttribute('data-tipname') || src.previousElementSibling.textContent;
+    if (tipItem.firstChild.textContent !== name) tipItem.firstChild.textContent = name;
+    if (tipItem.lastChild.textContent !== src.textContent) tipItem.lastChild.textContent = src.textContent;
+  }
+  function tipPlace() { // always inside the window
+    if (!tipEl) return;
+    var r = tipFor.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var side = dbgEl.getBoundingClientRect().left - 8 - w, left = Math.max(8, Math.min(r.left, vw - 8 - w)), top = r.bottom + 6;
+    if (tipEl !== tipItem && side >= 8) { left = side; top = Math.max(8, Math.min(r.top, vh - 8 - h)); } // a legend goes beside the panel when there is room
+    else if (top + h > vh - 8) top = r.top - 6 - h >= 8 ? r.top - 6 - h : Math.max(8, vh - 8 - h); // otherwise below the anchor, or above it
+    tipEl.style.left = left + 'px';
+    tipEl.style.top = top + 'px';
+  }
+  function tipHide() {
+    clearTimeout(tipTimer);
+    if (tipEl) tipEl.hidden = true;
+    tipEl = tipFor = null;
+  }
+  function tipShow(a, why) {
+    var src = tipSource(a);
+    tipHide();
+    if (!src) return;
+    tipFor = a; tipWhy = why;
+    if (src.classList.contains('tip')) tipEl = src; else { tipEl = tipItem; tipWrite(src); }
+    tipEl.hidden = false;
+    tipPlace();
+  }
+  function tipSync() { // after each redraw of the debugger
+    if (!tipEl) return;
+    var src = tipSource(tipFor);
+    if (tipEl === tipItem && src) tipWrite(src);
+    tipPlace();
+  }
+  function tipAnchor(e) { return e.target.closest ? e.target.closest('[data-tip]') : null; }
+  dbgEl.addEventListener('pointerover', function (e) { // mouse hover
+    var a = tipAnchor(e);
+    if (e.pointerType !== 'mouse' || !a) return;
+    clearTimeout(tipTimer);
+    if (a !== tipFor) tipShow(a, 'hover');
+  });
+  function tipLeave(e) { // a short delay lets the pointer move from the anchor onto the tip
+    if (e.pointerType !== 'mouse' || tipWhy !== 'hover' || !tipFor) return;
+    if (e.relatedTarget && (tipFor.contains(e.relatedTarget) || tipEl.contains(e.relatedTarget))) return;
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(tipHide, 200);
+  }
+  dbgEl.addEventListener('pointerout', tipLeave);
+  each('.tip', function (el) {
+    el.addEventListener('pointerover', function () { clearTimeout(tipTimer); });
+    el.addEventListener('pointerout', tipLeave);
+  });
+  dbgEl.addEventListener('focusin', function (e) { // keyboard focus
+    var a = tipAnchor(e);
+    if (a && a !== tipFor) tipShow(a, 'focus');
+  });
+  dbgEl.addEventListener('focusout', function (e) { if (e.target === tipFor) tipHide(); });
+  dbgEl.addEventListener('click', function (e) { // a click or a tap keeps the tip open until the next one
+    var a = tipAnchor(e);
+    if (!a || a.classList.contains('nm') || (a === tipFor && tipWhy === 'pin')) tipHide(); // a control button does its work
+    else tipShow(a, 'pin');
+  });
+  document.addEventListener('pointerdown', function (e) {
+    if (tipEl && !dbgEl.contains(e.target) && !tipEl.contains(e.target)) tipHide();
+  });
+  dbgEl.addEventListener('keydown', function (e) { if (e.key === 'Escape') tipHide(); }); // only while focus is in the debugger
+  window.addEventListener('scroll', tipPlace, true);
+  window.addEventListener('resize', tipPlace);
+
+  var C = typeof CINDER !== 'undefined' ? CINDER : null;
+  var img = typeof MACHINE_IMAGE !== 'undefined' ? MACHINE_IMAGE : null;
+  if (!C || !img || !img.kernel || !img.store) {
+    $('missing').hidden = false;
+    $('machine').hidden = true;
+    each('.nm', function (el) { el.disabled = true; });
+    return;
+  }
+
+  function bytes(b64) {
+    var s = atob(b64), a = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    return a;
+  }
+  function hex(v, n) { var s = (v >>> 0).toString(16); while (s.length < n) s = '0' + s; return s; }
+
+  // ---- the machine -------------------------------------------------------
+  var m = new C.Machine();
+  m.load(img.kernel.origin, bytes(img.kernel.b64));
+  m.load(img.store.origin, bytes(img.store.b64));
+  m.reset();
+
+  var programs = img.programs || [], sources = img.sources || {}, symbols = img.symbols || {};
+
+  // ---- screen: copy video memory to the canvas ---------------------------
+  var W = C.SCREEN_W, H = C.SCREEN_H;
+  var ctx = $('cv').getContext('2d');
+  var frameImg = ctx.createImageData(W, H);
+  var px = new Uint32Array(frameImg.data.buffer);
+  var pal = new Uint32Array(16);
+  for (var i = 0; i < 16; i++) {
+    var rgb = C.PALETTE[i];
+    pal[i] = 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >>> 16); // ABGR, little-endian
+  }
+  function draw() {
+    var mem = m.mem, v = C.VRAM, n = W * H;
+    for (var i = 0; i < n; i++) px[i] = pal[mem[v + i] & 15];
+    ctx.putImageData(frameImg, 0, 0);
+  }
+
+  // ---- sound: one square-wave channel ------------------------------------
+  var audio = null, osc = null, muted = false;
+  function wakeAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!audio && AC) { try { audio = new AC(); } catch (e) { audio = null; } }
+    if (audio && audio.state === 'suspended') audio.resume();
+  }
+  document.addEventListener('pointerdown', wakeAudio);
+  document.addEventListener('keydown', wakeAudio);
+  function stopTone() {
+    if (osc) { try { osc.stop(); } catch (e) {} osc = null; }
+  }
+  m.onTone = function (freq, ms) {
+    stopTone();
+    if (muted || !audio || !(freq > 0) || !(ms > 0)) return;
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'square';
+    o.frequency.value = Math.min(freq, 12000);
+    g.gain.value = 0.06;
+    o.connect(g); g.connect(audio.destination);
+    o.start();
+    o.stop(audio.currentTime + ms / 1000);
+    osc = o;
+  };
+  $('bMute').addEventListener('click', function () {
+    muted = !muted;
+    this.setAttribute('aria-pressed', String(muted));
+    this.textContent = muted ? 'Sound is muted' : 'Mute sound';
+    if (muted) stopTone();
+  });
+
+  // ---- keyboard ----------------------------------------------------------
+  var KEYBIT = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3, z: 4, Z: 4, ' ': 4, x: 5, X: 5, Enter: 6, Escape: 7 };
+  var KEYCHAR = { ArrowUp: 17, ArrowDown: 18, ArrowLeft: 19, ArrowRight: 20, Enter: 10, Escape: 27, Backspace: 8 };
+  var screenEl = $('screen'), hintEl = $('hint');
+  var held = {}; // physical key code -> button bit, for keys held on the real keyboard
+
+  function releaseBit(bit) {
+    for (var k in held) if (held[k] === bit) return; // another key still holds this button
+    m.keyUp(bit);
+  }
+  screenEl.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key, bit = KEYBIT[k], ch = KEYCHAR[k];
+    if (ch === undefined && k.length === 1) {
+      var c = k.charCodeAt(0);
+      if (c >= 32 && c < 127) ch = c;
+    }
+    if (bit === undefined && ch === undefined) return; // Tab and the function keys stay with the browser
+    e.preventDefault();
+    if (bit !== undefined && !e.repeat) { held[e.code] = bit; m.keyDown(bit); }
+    if (ch !== undefined) m.pushChar(ch);
+  });
+  screenEl.addEventListener('keyup', function (e) {
+    var bit = held[e.code];
+    if (bit === undefined) return;
+    delete held[e.code];
+    releaseBit(bit);
+  });
+  screenEl.addEventListener('focus', function () {
+    hintEl.textContent = 'The keyboard is connected to the machine. Press Tab to leave the screen.';
+  });
+  screenEl.addEventListener('blur', function () {
+    var old = held; held = {};
+    for (var k in old) releaseBit(old[k]);
+    hintEl.textContent = 'Click the screen to type.';
+  });
+
+  // ---- launcher: type "run NAME" for the person --------------------------
+  // The key events go to the screen element, so they take the same path as typed keys.
+  function typeKey(key, code) {
+    ['keydown', 'keyup'].forEach(function (type) {
+      screenEl.dispatchEvent(new KeyboardEvent(type, { key: key, code: code, bubbles: true, cancelable: true }));
+    });
+  }
+  function launch(name) {
+    var i, c, text = 'run ' + name;
+    for (i = 0; i < 36; i++) typeKey('Backspace', 'Backspace'); // the command line holds at most 36 characters
+    for (i = 0; i < text.length; i++) { c = text.charAt(i); typeKey(c, c === ' ' ? 'Space' : 'Key' + c.toUpperCase()); }
+    typeKey('Enter', 'Enter');
+    screenEl.focus();
+  }
+
+  // ---- on-screen buttons -------------------------------------------------
+  each('#pad button', function (b) {
+    var bit = +b.getAttribute('data-bit'), ch = +b.getAttribute('data-ch'), down = false;
+    function press() {
+      if (down) return;
+      down = true; b.classList.add('down');
+      m.keyDown(bit); m.pushChar(ch);
+    }
+    function release() {
+      if (!down) return;
+      down = false; b.classList.remove('down');
+      m.keyUp(bit);
+    }
+    b.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { b.setPointerCapture(e.pointerId); } catch (err) {}
+      press();
+    });
+    b.addEventListener('pointerup', release);
+    b.addEventListener('pointercancel', release);
+    b.addEventListener('lostpointercapture', release);
+    b.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) press(); }
+    });
+    b.addEventListener('keyup', function (e) { if (e.key === 'Enter' || e.key === ' ') release(); });
+    b.addEventListener('blur', release);
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+
+  // ---- debugger ----------------------------------------------------------
+  var FAULTS = { 1: 'unknown opcode', 2: 'division by zero', 3: 'memory address out of range', 4: 'write to the read-only program store' };
+  var running = true, stateKey = '';
+  var regCells = [], flagCells = {}, disRows = [];
+  (function build() {
+    var names = C.REG_NAMES.slice(0, 15).concat(['pc']);
+    names.forEach(function (name) {
+      var d = document.createElement('div'), k = document.createElement('span'), v = document.createElement('span');
+      k.className = 'k'; k.textContent = name; d.appendChild(k); d.appendChild(v);
+      var n = +name.slice(1); // r1 and r2, r3 to r5 and r6 to r12 share a legend entry
+      d.setAttribute('data-tip', 't-' + (name.charAt(0) !== 'r' || n === 0 ? name : n < 3 ? 'r1' : n < 6 ? 'r3' : 'r6'));
+      d.setAttribute('data-tipname', name);
+      $('regs').appendChild(d); regCells.push(v);
+    });
+    ['Z', 'N', 'C', 'V', 'IE'].forEach(function (f) {
+      var s = document.createElement('span'); $('flags').appendChild(s); flagCells[f] = s;
+      s.setAttribute('data-tip', 't-f' + f);
+    });
+    for (var i = 0; i < 16; i++) { var r = document.createElement('div'); $('dis').appendChild(r); disRows.push(r); }
+  })();
+
+  var memBase = 0x40000;
+  function memView() {
+    var out = '', mem = m.mem;
+    for (var row = 0; row < 4; row++) {
+      var a = memBase + row * 16, hx = '', as = '';
+      for (var i = 0; i < 16; i++) {
+        var b = mem[a + i];
+        hx += hex(b, 2) + (i === 7 ? '  ' : ' ');
+        as += b >= 32 && b < 127 ? String.fromCharCode(b) : '.';
+      }
+      out += hex(a, 5) + '  ' + hx + ' ' + as + '\n';
+    }
+    $('memv').textContent = out;
+  }
+  $('memaddr').addEventListener('input', function () {
+    var v = parseInt(this.value, 16);
+    if (isNaN(v)) return;
+    memBase = Math.max(0, Math.min(C.MEM_SIZE - 64, v));
+    memView();
+  });
+
+  function refresh() {
+    showSource();
+    if (dbgEl.hidden) return; // the debugger is closed, so its fields are not drawn
+    var i;
+    for (i = 0; i < 15; i++) regCells[i].textContent = hex(m.r[i], 8);
+    regCells[15].textContent = hex(m.pc, 8);
+    for (var f in flagCells) {
+      var on = (m.flags & C.FLAGS[f]) !== 0;
+      flagCells[f].textContent = f + ' ' + (on ? 1 : 0);
+      flagCells[f].className = on ? 'on' : '';
+    }
+    var st;
+    if (m.halted) st = m.lastFault ? ['fault', 'The CPU halted after a fault. Press Reset to start again.'] : ['halted', 'The CPU executed HALT. Press Reset to start again.'];
+    else if (!running) st = ['paused', m.waiting ? 'The CPU is waiting for the next timer interrupt. Step frame sends one.' : ''];
+    else if (m.waiting) st = ['running', 'The CPU is waiting for the next timer interrupt.'];
+    else st = ['running', ''];
+    if (st[0] + st[1] !== stateKey) { // the line is rebuilt only when it changes
+      stateKey = st[0] + st[1];
+      var se = $('state'); se.textContent = '';
+      var b = document.createElement('b'); b.textContent = st[0]; se.appendChild(b);
+      if (st[1]) se.appendChild(document.createTextNode('  ' + st[1]));
+    }
+    var fe = $('fault'), lf = m.lastFault;
+    fe.hidden = !lf;
+    if (lf) fe.textContent = 'last fault: code ' + lf.code + ' (' + (FAULTS[lf.code] || 'unknown') + ') at pc 0x' + hex(lf.pc, 5);
+    $('cycles').textContent = m.cycles.toLocaleString('en-US');
+
+    var addr = m.pc & 0xFFFFF;
+    for (i = 0; i < 16; i++) {
+      var row = disRows[i];
+      if (addr >= C.MEM_SIZE) { row.textContent = ''; row.className = ''; continue; }
+      var d = C.disasm(m.mem, addr), raw = '';
+      for (var j = 0; j < d.size; j++) raw += hex(m.mem[addr + j], 2);
+      while (raw.length < 12) raw += ' ';
+      row.textContent = hex(addr, 5) + '  ' + raw + '  ' + d.text;
+      row.className = i === 0 ? 'cur' : '';
+      addr += d.size;
+    }
+    memView();
+    $('bRun').disabled = running || m.halted;
+    $('bPause').disabled = !running;
+    $('bStep').disabled = m.halted;
+    $('bFrame').disabled = m.halted;
+    tipSync();
+  }
+
+  // ---- source panel ------------------------------------------------------
+  var srcSel = $('srcsel'), shown = null, nowShown = -1;
+  (function build() {
+    function opt(value, text) { var o = document.createElement('option'); o.value = value; o.textContent = text; srcSel.appendChild(o); }
+    Object.keys(sources).forEach(function (p) { opt('s:' + p, p); });
+    programs.forEach(function (p, i) { opt('p:' + i, 'program ' + p.name); });
+    if (programs.length) {
+      var list = $('proglist'); list.textContent = '';
+      $('nprog').textContent = programs.length;
+      programs.forEach(function (p) {
+        var li = document.createElement('li'), b = document.createElement('button');
+        b.type = 'button';
+        [['n', p.name], ['s', p.size.toLocaleString('en-US') + ' bytes'], ['a', p.about || '']].forEach(function (c) {
+          var s = document.createElement('span'); s.className = c[0]; s.textContent = c[1]; b.appendChild(s);
+        });
+        b.addEventListener('click', function () { launch(p.name); });
+        li.appendChild(b); list.appendChild(li);
+      });
+    }
+  })();
+  function curProg() {
+    var a = symbols.g_cur_prog;
+    return typeof a === 'number' ? m.peek32(a) : 0;
+  }
+  function showSource() {
+    var n = curProg(), p = n > 0 ? programs[n - 1] : null;
+    if (n !== nowShown) {
+      nowShown = n;
+      $('nowrun').textContent = p ? 'The program ' + p.name + ' is running.' + (p.about ? ' ' + p.about : '')
+        : n > 0 ? 'Program number ' + n + ' is running.' : 'The shell is running. It is part of the kernel.';
+      each('#proglist button', function (b, i) { // typed keys go to a running program, so the list waits for the shell
+        b.disabled = n > 0;
+        if (i === n - 1) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      });
+    }
+    var v = srcSel.value;
+    if (v === 'auto') v = p ? 'p:' + (n - 1) : 's:os/kernel.tl';
+    if (v === shown) return;
+    shown = v;
+    var name, text;
+    if (v.charAt(0) === 'p') { var q = programs[+v.slice(2)]; name = q.name + ' (Tally source)'; text = q.source; }
+    else { name = v.slice(2); text = sources[name]; }
+    $('srcname').textContent = name;
+    var pre = $('src');
+    pre.textContent = typeof text === 'string' ? text : 'This source file is not in the image.';
+    pre.scrollTop = 0;
+  }
+  srcSel.addEventListener('change', showSource);
+
+  // ---- main loop: 60 timer ticks per second ------------------------------
+  var TICK_MS = 1000 / 60, last = 0, acc = 0, dbgAt = 0;
+  function oneFrame() { m.tick(); m.run(+$('speed').value); }
+  function advance(t, maxTicks) {
+    var dt = Math.max(0, Math.min(t - last, 100));
+    last = t;
+    if (!running) return;
+    acc += dt;
+    var n = 0;
+    while (acc >= TICK_MS - 1 && n < maxTicks) { oneFrame(); acc -= TICK_MS; n++; }
+    if (acc >= TICK_MS) acc = 0; // the host cannot keep up, so the backlog is dropped
+    if (n) draw();
+    if (m.halted) { running = false; panelSet.dbg(true); }
+    else if (t - dbgAt > 200) { dbgAt = t; refresh(); }
+  }
+  function loop(t) {
+    requestAnimationFrame(loop);
+    rafAt = t;
+    advance(t, 2);
+  }
+  // Some hosts show the page but do not deliver animation frames (headless browsers,
+  // covered windows). A timer keeps the machine running there. A hidden tab stays stopped.
+  var rafAt = 0;
+  setInterval(function () {
+    var t = performance.now();
+    if (!document.hidden && t - rafAt > 250) advance(t, 6);
+  }, 100);
+
+  $('bRun').addEventListener('click', function () { running = true; acc = 0; refresh(); });
+  $('bPause').addEventListener('click', function () { running = false; refresh(); });
+  $('bStep').addEventListener('click', function () { running = false; m.step(); draw(); refresh(); });
+  $('bFrame').addEventListener('click', function () { running = false; oneFrame(); draw(); refresh(); });
+  $('bReset').addEventListener('click', function () { stopTone(); held = {}; m.reset(); acc = 0; draw(); refresh(); });
+
+  ready = true;
+  draw();
+  refresh();
+  last = rafAt = performance.now();
+  requestAnimationFrame(loop);
+})();
+// On the hosted site, a link to a repository file opens that file on GitHub,
+// where Markdown is rendered. From file:// the links stay relative.
+if (/\.github\.io$/.test(location.hostname)) {
+  document.querySelectorAll('a[href]').forEach(function (a) {
+    var h = a.getAttribute('href');
+    if (/^[\w.\/-]+\.(md|js|tl|asm)$/.test(h)) a.href = 'https://github.com/j0narch3r/cinder-32/blob/main/' + h;
+  });
+}
+</script>
+</body>
+</html>

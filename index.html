@@ -199,6 +199,7 @@
   .stack b { font-size: 0.9375rem; font-weight: 650; }
   .stack span { color: var(--muted); }
   .stack li.mc span { color: #cdbfae; }
+  .stack li.mc b::after { content: "Runs as machine code"; display: block; margin-top: 3px; font: 600 0.6875rem/1.3 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
   .stack small { grid-column: 2; font: 0.8rem/1.5 var(--mono); }
   .tour .cap { margin: 10px 0 22px; color: var(--muted); font-size: 0.875rem; }
 
@@ -386,7 +387,7 @@
       <li><b>Emulator</b><span>The emulator is a JavaScript program that does the work of the processor and the devices.</span><small><a href="src/cpu.js">src/cpu.js</a></small></li>
       <li><b>Browser</b><span>The browser runs the emulator and this page. The page copies the video memory to a canvas and sends the key presses.</span><small>index.html</small></li>
     </ol>
-    <p class="cap">Each layer is built on the layer below it. The two layers at the top run as machine code on the emulated processor. The compiler, the assembler and the emulator are JavaScript programs.</p>
+    <p class="cap">Each layer is built on the layer below it. The two highlighted layers at the top run as machine code on the emulated processor. The compiler, the assembler and the emulator are JavaScript programs.</p>
     <p><b>The CPU.</b> CINDER-32 is a 32-bit processor that was invented for this project. It has 13 general registers, a frame pointer, a stack pointer and a register that always reads 0. Every instruction is 2 bytes or 6 bytes long. The processor can address 1 MiB of memory. The full reference is in <a href="docs/isa.md">docs/isa.md</a>.</p>
     <p><b>The devices.</b> The machine has a screen of 240 by 160 pixels with 16 colors, a keyboard with 8 buttons and a character queue, a timer that ticks 60 times per second, one square-wave sound channel and a serial port. The screen is a block of memory at address 0xE0000 with one byte per pixel. A program uses the other devices by reading and writing the registers at address 0xF0000. The device table is in <a href="docs/isa.md">docs/isa.md</a>.</p>
     <p><b>The emulator.</b> <a href="src/cpu.js">src/cpu.js</a> is a JavaScript program that does the work of the processor and the devices. The JavaScript on this page does only four things. It tells the emulator to run, it sends key presses to the keyboard device, it copies the video memory to the canvas and it plays the tones that the sound device requests. Machine code draws every character and every pixel on the screen.</p>
